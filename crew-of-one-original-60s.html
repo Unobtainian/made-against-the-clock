@@ -1,0 +1,95 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Crew of One</title><style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0a0c16;color:#f4ead2;font-family:Bahnschrift,'DIN Condensed','Franklin Gothic Medium','Arial Narrow',sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#o{position:fixed;inset:0;display:grid;place-content:center;justify-items:start;gap:14px;padding:30px;background:#0a0c16d9}#o[hidden]{display:none}
+#o h1{font-size:clamp(46px,9vw,104px);line-height:.95;margin:0;font-weight:700}#o p{margin:0;max-width:34em;font-size:19px;line-height:1.5}
+button{font:inherit;font-size:18px;padding:11px 22px;border:0;border-radius:3px;background:#ffc94f;color:#14110a;cursor:pointer}button:focus-visible{outline:3px solid #fff}
+#k{position:fixed;right:18px;bottom:16px}</style></head><body><canvas id="c"></canvas><button id="k">Rewind now (Space)</button>
+<div id="o"><h1 id="h">Crew of One</h1><p id="p">Steal the diamond and bring it back to where you started. You have no crew, but you do have a time machine. Every 10 seconds it rewinds, and your past self does it all again beside you.</p><p id="q">Move with WASD, arrows, or by holding the mouse. Plates hold doors open only while someone stands on them. Stay out of the red light.</p><button id="g">Start the heist</button></div>
+<script>
+const $=i=>document.getElementById(i),cv=$('c'),x=cv.getContext('2d'),lc=document.createElement('canvas'),L=lc.getContext('2d'),TAU=Math.PI*2,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+const M=[['The Foyer','Somebody has to stand on that plate. Somebody like you.',`########################
+#..........#...........#
+#..........#...........#
+#..S.......#.......D...#
+#..........A...........#
+#..........A...........#
+#..........#...........#
+#....###...#...###.....#
+#....#a....#.....#.....#
+#....###...#...###.....#
+#..........#...........#
+#..........#...........#
+########################`],['The Gallery','Two doors, one guard, and as many of you as it takes.',`########################
+#.......#......#.......#
+#.......#......#..D....#
+#..S....A......#.......#
+#.......A..v...B.......#
+#.......#......B.......#
+#.......#......#.......#
+#####...#......#########
+#a..#...#..............#
+#.......#......#..b....#
+#.......#......#.......#
+#.......#......#.......#
+########################`],['The Vault','Three doors deep. Trust yourself.',`########################
+#....#........#....#...#
+#....#........#....#.D.#
+#.S..A...h....B....C...#
+#....A........B....C...#
+#....#........#....#...#
+#....####..####....#...#
+#....#........#....#####
+#....#........#........#
+#.#########...###......#
+#.......#b.......#..c..#
+#a......#........#.....#
+########################`]];
+const DC={a:'#ff6a5c',b:'#58b8ff',c:'#ffc94f'},SC=['#fff0cc','#7fe8c2','#ff9e7a','#b9a0ff','#ffe06b','#8fc8ff'],N=600,MAX=6;
+let W,H,d,ts,ox,oy,lv=0,G,S,D,P,Q,od,recs,used,tick,mode='menu',me,rec,got,msg='',mt=0,K={},ptr=null,ac,out,acc=0,last=0,T=0,was={},total=0,tele=[];
+function size(){d=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;lc.width=W;lc.height=H;ts=Math.min(W/24.6,(H-170)/13);ox=(W-ts*24)/2;oy=100+Math.max(0,(H-170-ts*13)/2)}size();onresize=size;
+function load(i){lv=i;P={};Q=[];G=M[i][2].split('\n').map(r=>[...r]);G.forEach((r,j)=>r.forEach((c,k)=>{const p=[k+.5,j+.5];if(c=='S')S=p;else if(c=='D')D=p;else if('abc'.includes(c))P[c]=p;else if(c=='h'||c=='v'){const q=c=='h',f=(a)=>q?G[j][a]:G[a][k],b0=q?k:j;let a=b0,b=b0;while('.hvS'.includes(f(a-1)))a--;while('.hvS'.includes(f(b+1)))b++;Q.push({q,o:(q?j:k)+.5,a:a+.5,b:b+.5,s:b0+.5})}}));recs=[];used=0;say(M[i][1]);begin()}
+function begin(){tick=0;od={A:0,B:0,C:0};me=[...S,0];rec=[];got=false;mode='play';was={}}
+const say=s=>{msg=s;mt=T},solid=(a,b)=>{const c=(G[b|0]||[])[a|0];return!c||c=='#'||(od[c]!==undefined&&od[c]<.5)};
+const at=i=>recs[i][Math.min(tick,recs[i].length-1)];
+function guard(g){const n=g.b-g.a,m=(tick/60*2.7+g.s-g.a)%(2*n),f=m<n,v=f?g.a+m:g.b-(m-n);return g.q?[v,g.o,f?0:Math.PI]:[g.o,v,f?TAU/4:-TAU/4]}
+function sees(a,b){const X=b[0]-a[0],Y=b[1]-a[1],e=Math.hypot(X,Y);if(e<.75)return true;if(e>3.7)return false;let u=Math.atan2(Y,X)-a[2];u=Math.atan2(Math.sin(u),Math.cos(u));if(Math.abs(u)>.5)return false;for(let k=.1;k<e;k+=.1)if(solid(a[0]+X/e*k,a[1]+Y/e*k))return false;return true}
+function audio(){if(ac)return;ac=new AudioContext();out=ac.createDynamicsCompressor();const g=ac.createGain();g.gain.value=.7;out.connect(g).connect(ac.destination)}
+function ping(f,l,v,ty,f2,w=0){if(!ac)return;const t=ac.currentTime+w,o=ac.createOscillator(),g=ac.createGain();o.type=ty;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+l);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0005,t+l);o.connect(g).connect(out);o.start(t);o.stop(t+l+.02)}
+function hiss(l,v,hz){if(!ac)return;const b=ac.createBuffer(1,ac.sampleRate*l,ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*(1-i/a.length)**3;const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();f.type='bandpass';f.frequency.value=hz;g.gain.value=v;s.buffer=b;s.connect(f).connect(g).connect(out);s.start()}
+const walk=[0,3,5,6,7,6,5,3,0,-2,0,3,5,3,-2,-5],hz=n=>73.4*2**(n/12);
+function music(){const n=recs.length;if(tick%30==0){const b=tick/30%16;ping(hz(walk[b]),.45,.42,'triangle');if(n>0)hiss(.09,.35,8000);if(n>1&&b%2)hiss(.07,1.3,1900);if(n>2&&b%4==1)[12,15,19,22].forEach(k=>ping(hz(k+12),.35,.05,'sine'))}if(n>0&&tick%60==50)hiss(.05,.2,8000);if(n>3&&tick%120==80)ping(hz(walk[(tick/30|0)%16]+36),.5,.08,'sine');if(tick>N-181&&tick%60==0)ping(1200,.06,.12,'square')}
+function end(keep){if(mode!='play')return;if(keep)recs.push(rec);used++;total++;mode='rew';ping(900,.7,.14,'sawtooth',70);if(keep&&used<MAX)say(['Past you is on it. Now do the next part.','Two of you are working. Keep going.','This is getting crowded.','You are your own best team.','Last one of you. Make it count.'][recs.length-1]||'')}
+function over(h,p,b){mode='menu';$('h').textContent=h;$('p').textContent=p;$('q').textContent='';$('g').textContent=b;$('o').hidden=false;$('g').focus()}
+function stepg(){if(mode=='rew'){tick-=15;if(tick<=0){if(used>=MAX){load(lv);say('You ran out of yous. Fresh start.')}else begin()}return}if(mode!='play')return;
+let a=(K.d||K.arrowright?1:0)-(K.a||K.arrowleft?1:0),b=(K.s||K.arrowdown?1:0)-(K.w||K.arrowup?1:0);if(ptr){a=(ptr[0]-ox)/ts-me[0];b=(ptr[1]-oy)/ts-me[1];if(Math.hypot(a,b)<.2)a=b=0}
+const l=Math.hypot(a,b);if(l){a*=6.8/60/l;b*=6.8/60/l;const r=.3,hit=(u,v)=>solid(u-r,v-r)||solid(u+r,v-r)||solid(u-r,v+r)||solid(u+r,v+r),s=hit(me[0],me[1]);if(s||!hit(me[0]+a,me[1]))me[0]=cl(me[0]+a,1.3,22.7);if(s||!hit(me[0],me[1]+b))me[1]=cl(me[1]+b,1.3,11.7);let u=Math.atan2(b,a)-me[2];me[2]+=Math.atan2(Math.sin(u),Math.cos(u))*.25}
+rec.push([...me]);const all=[me,...recs.map((_,i)=>at(i))];
+for(const k in P){const on=all.some(p=>Math.hypot(p[0]-P[k][0],p[1]-P[k][1])<.75);if(on!=!!was[k]){was[k]=on;ping(on?330:220,.14,.2,'square',on?495:140)}const U=k.toUpperCase();od[U]=cl(od[U]+(on?.09:-.09),0,1)}
+if(Q.some(g=>sees(guard(g),me))){hiss(.3,1.5,900);end(false);say('Spotted! That one of you never happened, but it still cost a rewind.');return}
+if(!got&&Math.hypot(me[0]-D[0],me[1]-D[1])<.7){got=true;say('Got it. Now get back to the start!');[0,4,7,12].forEach((n,i)=>ping(hz(n+36),.4,.12,'sine',0,i*.07))}
+if(got&&Math.hypot(me[0]-S[0],me[1]-S[1])<.9){total++;[0,4,7,12,16,19].forEach((n,i)=>ping(hz(n+24),.7,.14,'triangle',0,i*.09));const c=recs.length+1;if(lv<M.length-1)over(M[lv][0]+': cleared',`Crew size: ${c}. All of them were you.`,'Next job');else over('You got away with it',`Three diamonds, ${total} trips through time, and a crew that will never talk, because they are all you.`,'Do it again');lv=(lv+1)%M.length;if(!lv)total=0;return}
+music();if(++tick>=N)end(true)}
+function light(a,b,r,col,al,a0=0,a1=TAU){const n=a1-a0>6?260:60;L.beginPath();L.moveTo(a,b);for(let i=0;i<=n;i++){const u=a0+(a1-a0)*i/n,c=Math.cos(u),s=Math.sin(u);let k=0;while(k<r){if(solid(a+c*k,b+s*k)){k+=.3;break}k+=.06}L.lineTo(a+c*k,b+s*k)}L.closePath();const g=L.createRadialGradient(a,b,0,a,b,r);g.addColorStop(0,col);g.addColorStop(.35,col+'99');g.addColorStop(1,col+'00');L.globalAlpha=al;L.fillStyle=g;L.fill()}
+function dude(p,col,al,gem){x.save();x.translate(p[0],p[1]);x.rotate(p[2]);x.globalAlpha=al;x.fillStyle='#0006';x.beginPath();x.ellipse(.05,.1,.4,.38,0,0,TAU);x.fill();x.fillStyle=col;x.beginPath();x.arc(0,0,.36,0,TAU);x.fill();x.fillStyle='#14141f';x.fillRect(.06,-.31,.2,.62);x.fillStyle='#fff';x.beginPath();x.arc(.17,-.13,.075,0,TAU);x.arc(.17,.13,.075,0,TAU);x.fill();if(gem)jewel(.48,0,.2);x.restore()}
+function jewel(a,b,r){x.fillStyle='#bff6ff';x.beginPath();x.moveTo(a,b-r);x.lineTo(a+r*.8,b);x.lineTo(a,b+r);x.lineTo(a-r*.8,b);x.fill();x.fillStyle='#5fd4ee';x.beginPath();x.moveTo(a,b-r);x.lineTo(a+r*.8,b);x.lineTo(a,b+r);x.fill()}
+function draw(){x.setTransform(d,0,0,d,0,0);x.globalAlpha=1;x.globalCompositeOperation='source-over';x.fillStyle='#0a0c16';x.fillRect(0,0,W,H);if(!G)return;const tr=(c,k)=>c.setTransform(ts*k,0,0,ts*k,ox*k,oy*k);tr(x,d);
+G.forEach((r,j)=>r.forEach((c,i)=>{x.fillStyle=c=='#'?'#59608a':(i+j)%2?'#a8987c':'#94846a';x.fillRect(i,j,1.02,1.02);if(c=='#'){x.fillStyle='#737bab';x.fillRect(i,j,1.02,.18)}}));
+x.strokeStyle='#e8ddc0';x.lineWidth=.08;x.setLineDash([.25,.15]);x.strokeRect(S[0]-.8,S[1]-.8,1.6,1.6);x.setLineDash([]);
+const A=recs.map((_,i)=>at(i)),gs=Q.map(guard);A.forEach((p,i)=>dude(p,SC[i%6],.85));if(mode!='rew')dude(me,SC[recs.length%6],1,got);
+for(const g of gs){x.save();x.translate(g[0],g[1]);x.rotate(g[2]);x.fillStyle='#2a3157';x.beginPath();x.arc(0,0,.42,0,TAU);x.fill();x.fillStyle='#d8433c';x.fillRect(.05,-.3,.18,.6);x.restore()}
+L.setTransform(1,0,0,1,0,0);L.globalCompositeOperation='source-over';L.globalAlpha=1;L.fillStyle='#23273f';L.fillRect(0,0,W,H);L.globalCompositeOperation='lighter';tr(L,1);
+A.forEach((p,i)=>light(p[0],p[1],5.5,SC[i%6],.6));if(mode!='rew')light(me[0],me[1],8,SC[recs.length%6],.95);for(const g of gs)light(g[0],g[1],4.2,'#ff2a1c',1,g[2]-.5,g[2]+.5);if(!got)light(D[0],D[1],3+Math.sin(T*3)*.3,'#54dcff',.8);
+x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='multiply';x.drawImage(lc,0,0,cv.width,cv.height);x.globalCompositeOperation='source-over';tr(x,d);
+if(!got)jewel(D[0],D[1]+Math.sin(T*3)*.08,.4);
+for(const k in P){const[a,b]=P[k],on=was[k];x.globalAlpha=on?1:.75;x.strokeStyle=DC[k];x.lineWidth=on?.16:.09;x.strokeRect(a-.45,b-.45,.9,.9)}x.globalAlpha=1;
+G.forEach((r,j)=>r.forEach((c,i)=>{if(od[c]===undefined)return;const o=1-od[c];x.fillStyle=DC[c.toLowerCase()];x.globalAlpha=.25+.65*o;x.fillRect(i+.3,j,.4,Math.max(.1,o))}));x.globalAlpha=1;
+x.setTransform(d,0,0,d,0,0);if(mode=='rew'){x.fillStyle='#bcd0ff14';for(let i=0;i<14;i++)x.fillRect(0,Math.random()*H,W,2+Math.random()*16)}
+const F=getComputedStyle(document.body).fontFamily,l=Math.max(16,ox);x.textAlign='left';x.fillStyle='#f4ead2';x.font='700 30px '+F;x.fillText(M[lv][0],l,44);x.font='17px '+F;x.fillStyle='#c9c2b4';x.fillText(msg,l,72,W-l*2);
+const left=Math.max(0,(N-tick)/60);x.textAlign='right';x.font='700 44px '+F;x.fillStyle=mode=='rew'?'#8fc8ff':left<3?'#ff6a5c':'#ffc94f';x.fillText((mode=='rew'?'◀◀ ':'')+left.toFixed(1),W-l,50);
+for(let i=0;i<MAX;i++){x.beginPath();x.arc(l+11+i*28,H-34,9,0,TAU);x.fillStyle=SC[i];x.globalAlpha=i<used?.25:1;x.fill();x.globalAlpha=1}x.textAlign='left';x.font='16px '+F;x.fillStyle='#c9c2b4';x.fillText(`${MAX-used} of you left`,l+180,H-28)}
+function loop(t){const e=Math.min(.1,(t-last)/1000);last=t;T+=e;acc+=e;while(acc>1/60){stepg();acc-=1/60}draw();requestAnimationFrame(loop)}
+onkeydown=e=>{const k=e.key.toLowerCase();if(k==' '||k.startsWith('arrow')){if(mode!='menu')e.preventDefault()}K[k]=1;if(k==' '&&!e.repeat&&mode=='play'&&tick>20)end(true)};onkeyup=e=>K[e.key.toLowerCase()]=0;onblur=()=>{K={};ptr=null};
+cv.onpointerdown=e=>ptr=[e.clientX,e.clientY];onpointermove=e=>{if(ptr)ptr=[e.clientX,e.clientY]};onpointerup=()=>ptr=null;
+$('k').onclick=e=>{e.target.blur();if(tick>20)end(true)};$('g').onclick=()=>{audio();$('o').hidden=true;$('g').blur();K={};load(lv)};
+load(0);mode='menu';requestAnimationFrame(loop)</script></body></html>

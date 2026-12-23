@@ -1,0 +1,169 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Crew of One</title><style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0a0c16;color:#f4ead2;font-family:Bahnschrift,'DIN Condensed','Franklin Gothic Medium','Arial Narrow',sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#o{position:fixed;inset:0;display:grid;place-content:center;justify-items:start;gap:14px;padding:30px;background:#0a0c16d9}#o[hidden]{display:none}#o.win{inset:auto auto 16px 16px;max-width:min(440px,calc(100vw - 32px));box-sizing:border-box;place-content:start;gap:10px;padding:18px 22px;background:#0a0c16ee;border-radius:4px}#o:not([hidden])~#k,#k:has(~#o:not([hidden])){visibility:hidden}#o.win h1{font-size:clamp(30px,5vw,52px)}#o.win p{text-shadow:0 0 10px #0a0c16}#o.win #q{display:none}
+#o h1{font-size:clamp(46px,9vw,104px);line-height:.95;margin:0;font-weight:700}#o p{margin:0;max-width:34em;font-size:19px;line-height:1.5}
+button{font:inherit;font-size:18px;padding:11px 22px;border:0;border-radius:3px;background:#ffc94f;color:#14110a;cursor:pointer}button:focus-visible{outline:3px solid #fff}
+#k{position:fixed;right:18px;bottom:16px;display:flex;gap:8px}#rs,#jb,#tb{background:#2a3050;color:#f4ead2}@media(max-width:1080px){#k button{font-size:15px;padding:10px 12px}}@media(max-width:760px){#k{bottom:58px;max-width:calc(100vw - 36px)}#k button{font-size:14px;padding:9px}}
+#j{display:flex;flex-wrap:wrap;gap:8px;max-width:44em}#j span{flex-basis:100%;font-size:17px;color:#c9c2b4;margin-top:8px}#j button{font-size:16px;padding:8px 14px;background:#2a3050;color:#f4ead2}#j button:disabled{opacity:.4;cursor:default}#j button[aria-current]{box-shadow:inset 0 0 0 2px #ffc94f}#o.win #j{display:none}
+#e{display:none;gap:10px}#e i{width:34px;height:44px;clip-path:polygon(50% 0,92% 50%,50% 100%,8% 50%);background:linear-gradient(90deg,#bff6ff 50%,#5fd4ee 50%)}#o.fin{background:#0a0c16ee}#o.fin #e{display:flex}</style></head><body><canvas id="c"></canvas><div id="k"><button id="jb">Jobs</button><button id="tb" hidden>Take one back (Z)</button><button id="rs">Restart (R)</button><button id="rw">Rewind now (Space)</button></div>
+<div id="o"><div id="e"></div><h1 id="h">Crew of One</h1><p id="p">Steal the diamond and bring it back to where you started. You have no crew, but you do have a time machine. Every 10 seconds it rewinds, and your past self does it all again beside you.</p><p id="q">Move with WASD, arrows, or by holding the mouse. Plates hold doors open only while someone stands on them. Stay out of the red light. When you are in position, press Space to rewind early.</p><button id="g">Start the heist</button><div id="j"></div></div>
+<script>
+const $=i=>document.getElementById(i),cv=$('c'),x=cv.getContext('2d'),lc=document.createElement('canvas'),L=lc.getContext('2d'),TAU=Math.PI*2,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+const M=[['The Foyer','Somebody has to stand on that plate. Somebody like you.',`########################
+#..........#...........#
+#..........#...........#
+#..S.......#.......D...#
+#..........A...........#
+#..........A...........#
+#..........#...........#
+#....###...#...###.....#
+#....#a....#.....#.....#
+#....###...#...###.....#
+#..........#...........#
+#..........#...........#
+########################`],['The Gallery','The guard only notices the you that is moving now. Past yous are old news.',`########################
+#.......#......#.......#
+#.......#......#.......#
+#..S....A......#.D.....#
+#.......A..v...B.......#
+#.......#......B.......#
+#.......#......#.......#
+#####...#......#########
+#a..#...#..............#
+#.......#......#b......#
+#.......#......#.......#
+#.......#......#.......#
+########################`],['The Vault','Three doors deep. Trust yourself.',`########################
+#....#........#....#...#
+#....#........#....#D..#
+#..S.A........B....C...#
+#....A........B....C...#
+#....#........#....#...#
+#....####..####....#...#
+#....#........#....#####
+#....#....h...#........#
+#.#########...###c.....#
+#a......#...b....#.....#
+#.......#........#.....#
+########################`],
+// From here on: a fixed crew, and past yous who have to move. {crew: how many yous, v: guard speed}
+// X is a striped door (open until plate a is stood on), H V are guards who notice past yous, ',' is floor no guard patrols.
+['The Airlock','Striped doors work backwards: open until somebody stands on their plate. And there are only two of you now.',`########################
+#........#.....#########
+#........#.....#.......#
+#........#.....#.......#
+#........X.....A.......#
+#..S.....X.....A....D..#
+#........X.....A.......#
+#........#.....#.......#
+#........#.....#.......#
+###...####.....#########
+###...##################
+###.a.##################
+########################`,{crew:2}],['Skeleton Crew','Three plates, two of you. Somebody is going to have to keep moving.',`########################
+#.....#...#...#........#
+#.....#...#...#........#
+#.....A...B...C........#
+#..S..A...B...C...D....#
+#.....A...B...C........#
+#.....#...#...#........#
+#...####################
+#...............########
+#.....a...b...c.########
+#...............########
+########################
+########################`,{crew:2}],['The Night Watchman','This guard does notice past yous. He walks right over to stare at them.',`########################
+#################......#
+#################......#
+#################......#
+####,,,.H....,,,A..D...#
+#######.######..#......#
+###........###a.#......#
+###........###..#......#
+###..S.....#############
+###........#############
+###........#############
+########################
+########################`,{crew:3}],['The Long Con','Everything you have learned, all at once, with a crew of three.',`########################
+###################....#
+#####,,,H.......X.BD...#
+########.##########....#
+#......#....#######....#
+#.a....A....############
+#....S.A....############
+#......A....############
+#......#....############
+#.b....#....############
+#......#....############
+#......#....############
+########################`,{crew:3,v:3.6}]];
+const DC={a:'#ff6a5c',b:'#58b8ff',c:'#ffc94f'},SC=['#fff0cc','#7fe8c2','#ff9e7a','#b9a0ff','#ffe06b','#8fc8ff'],N=600,DR={A:'a',B:'b',C:'c',X:'a'},FREE=3;
+let MAX=6,crew=0,spd=2.7,act,open=FREE;try{open=Math.max(FREE,+localStorage.crewOfOne||0)}catch{}
+let W,H,d,ts,ox,oy,lv=0,film=0,grabT=0,G,S,D,P,Q,od,recs,used,tick,mode='menu',me,rec,got,msg='',mt=0,K={},ptr=null,ac,out,acc=0,last=0,T=0,was={},total=0,tele=[];
+function size(){d=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;lc.width=W;lc.height=H;ts=Math.min(W/24.6,(H-170)/13);ox=(W-ts*24)/2;oy=100+Math.max(0,(H-170-ts*13)/2)}size();onresize=size;
+function load(i){lv=i;film=0;const R=M[i][3]||{};crew=R.crew||0;MAX=crew||6;spd=R.v||2.7;$('tb').hidden=crew<3;P={};Q=[];G=M[i][2].split('\n').map(r=>[...r]);G.forEach((r,j)=>r.forEach((c,k)=>{const p=[k+.5,j+.5];if(c=='S')S=p;else if(c=='D')D=p;else if('abc'.includes(c))P[c]=p;else if('hvHV'.includes(c)){const q=c=='h'||c=='H',f=(a)=>q?G[j][a]:G[a][k],b0=q?k:j;let a=b0,b=b0;while('.hvHVS'.includes(f(a-1)))a--;while('.hvHVS'.includes(f(b+1)))b++;Q.push({q,z:c<'a',o:(q?j:k)+.5,a:a+.5,b:b+.5,s:b0+.5})}}));recs=[];used=0;say(M[i][1]);begin()}
+function fresh(){tick=0;od={A:0,B:0,C:0,X:1};was={};for(const g of Q)if(g.z){g.h=[];g.tr=[];g.t=0;g.who=-1;[g.x,g.y,g.r]=beat(g,0)}}
+function begin(){fresh();me=[...S,0];rec=[];got=false;mode='play'}
+const say=s=>{msg=s;mt=T},solid=(a,b)=>{const c=(G[b|0]||[])[a|0];return!c||c=='#'||(od[c]!==undefined&&od[c]<.5)};
+const at=i=>recs[i][Math.min(tick,recs[i].length-1)];
+const guard=g=>g.z?g.h[Math.min(tick,g.h.length-1)]||beat(g,0):beat(g,tick);
+function beat(g,t){const n=g.b-g.a,m=(t/60*spd+g.s-g.a)%(2*n),f=m<n,v=f?g.a+m:g.b-(m-n);return g.q?[v,g.o,f?0:Math.PI]:[g.o,v,f?TAU/4:-TAU/4]}
+// A guard who notices past yous: walks up to the one he sees, waits there while it stays in view, then retraces his steps to his beat.
+function snoop(g,past){let i=-1,best=99;past.forEach((p,k)=>{const X=p[0]-g.x,Y=p[1]-g.y,e=Math.hypot(X,Y),mine=k==g.who;if(sees([g.x,g.y,mine?Math.atan2(Y,X):g.r],p)&&(mine?-1:e)<best){best=mine?-1:e;i=k}});
+if(i>=0){if(g.who<0&&!film)ping(420,.18,.16,'sine',760);const X=past[i][0]-g.x,Y=past[i][1]-g.y,e=Math.hypot(X,Y);if(e>.1)g.r=Math.atan2(Y,X);if(e>.8){g.tr.push([g.x,g.y]);g.x+=X/e*spd/60;g.y+=Y/e*spd/60}}
+else if(g.tr.length){const[a,b]=g.tr.pop();g.r=Math.atan2(b-g.y,a-g.x);g.x=a;g.y=b}else[g.x,g.y,g.r]=beat(g,g.t++);g.who=i;g.h.push([g.x,g.y,g.r,i>=0])}
+function sees(a,b){const X=b[0]-a[0],Y=b[1]-a[1],e=Math.hypot(X,Y);if(e<.75)return true;if(e>3.7)return false;let u=Math.atan2(Y,X)-a[2];u=Math.atan2(Math.sin(u),Math.cos(u));if(Math.abs(u)>.5)return false;for(let k=.1;k<e;k+=.1)if(solid(a[0]+X/e*k,a[1]+Y/e*k))return false;return true}
+function audio(){if(ac)return;ac=new AudioContext();out=ac.createDynamicsCompressor();const g=ac.createGain();g.gain.value=.7;out.connect(g).connect(ac.destination)}
+function ping(f,l,v,ty,f2,w=0){if(!ac)return;const t=ac.currentTime+w,o=ac.createOscillator(),g=ac.createGain();o.type=ty;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+l);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0005,t+l);o.connect(g).connect(out);o.start(t);o.stop(t+l+.02)}
+function hiss(l,v,hz){if(!ac)return;const b=ac.createBuffer(1,ac.sampleRate*l,ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*(1-i/a.length)**3;const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();f.type='bandpass';f.frequency.value=hz;g.gain.value=v;s.buffer=b;s.connect(f).connect(g).connect(out);s.start()}
+const walk=[0,3,5,6,7,6,5,3,0,-2,0,3,5,3,-2,-5],hz=n=>73.4*2**(n/12);
+function music(){const n=recs.length;if(tick%30==0){const b=tick/30%16;ping(hz(walk[b]),.45,.42,'triangle');if(n>0)hiss(.09,.35,8000);if(n>1&&b%2)hiss(.07,1.3,1900);if(n>2&&b%4==1)[12,15,19,22].forEach(k=>ping(hz(k+12),.35,.05,'sine'))}if(n>0&&tick%60==50)hiss(.05,.2,8000);if(n>3&&tick%120==80)ping(hz(walk[(tick/30|0)%16]+36),.5,.08,'sine');if(tick>N-181&&tick%60==0)ping(1200,.06,.12,'square')}
+function end(keep){if(mode!='play')return;
+if(crew){const last=recs.length>=crew-1;if(keep&&!last)recs.push(rec);used=recs.length;total++;mode='rew';ping(900,.7,.14,'sawtooth',70);if(keep)say(last?'That was the last of you, so that run did not stick. Go again, or press R to start the job over.':crew-used==1?'Last one of you. Get the diamond and get home.':'That you will do exactly that again, every time. Plan around it.');return}
+if(keep)recs.push(rec);used++;total++;mode='rew';ping(900,.7,.14,'sawtooth',70);if(keep&&used<MAX)say(['Past you is on it. Now do the next part.','Two of you are working. Keep going.','This is getting crowded.','You are your own best team.'][recs.length-1]||'');if(MAX-used==1)say('Last one of you. Make it count.')}
+function back(){if(mode!='play'||crew<3||!recs.length)return;recs.pop();used=recs.length;mode='rew';ping(500,.3,.14,'sawtooth',120);say(`Took one of you back. ${crew-used} of you left.`)}
+function over(h,p,b,go,q='',cls=film?'win':''){mode='menu';$('h').textContent=h;$('p').textContent=p;$('q').textContent=q;$('g').textContent=b;act=go;jobs();$('o').className=cls;$('o').hidden=false;$('g').focus()}
+function jobs(){$('j').innerHTML='<span>Or jump to any job you have reached:</span>'+M.map((m,i)=>`<button data-i="${i}"${i>open?' disabled':''}${i==lv?' aria-current="true"':''}>${i+1}. ${m[0]}</button>`).join('')}
+function shut(){audio();$('o').hidden=true;$('o').className='';$('g').blur();K={};ptr=null}
+function go(i){shut();if(!i)total=0;load(i)}
+function doors(all){for(const k in P){const on=all.some(p=>Math.hypot(p[0]-P[k][0],p[1]-P[k][1])<.75);if(on!=!!was[k]){was[k]=on;if(!film)ping(on?330:220,.14,.2,'square',on?495:140)}const U=k.toUpperCase();od[U]=cl(od[U]+(on?.09:-.09),0,1);if(k=='a')od.X=1-od.A}}
+function stepg(){if(film&&mode=='menu'){const all=recs.map((_,i)=>at(i));doors(all);for(const g of Q)if(g.z)snoop(g,all.slice(0,-1));if(++tick>recs[recs.length-1].length+50)fresh();return}if(mode=='rew'){tick-=15;if(tick<=0){if(used>=MAX){load(lv);say('You ran out of yous. Fresh start.')}else begin()}return}if(mode!='play')return;
+let a=(K.d||K.arrowright?1:0)-(K.a||K.arrowleft?1:0),b=(K.s||K.arrowdown?1:0)-(K.w||K.arrowup?1:0);if(ptr){a=(ptr[0]-ox)/ts-me[0];b=(ptr[1]-oy)/ts-me[1];if(Math.hypot(a,b)<.2)a=b=0}
+const l=Math.hypot(a,b);if(l){a*=7.2/60/l;b*=7.2/60/l;const r=.3,any=(f,u,v)=>f(u-r,v-r)||f(u+r,v-r)||f(u-r,v+r)||f(u+r,v+r),hit=any(solid,me[0],me[1])?(u,v)=>any((a,b)=>(G[b|0]||[])[a|0]=='#',u,v):(u,v)=>any(solid,u,v);if(!hit(me[0]+a,me[1]))me[0]=cl(me[0]+a,1.3,22.7);if(!hit(me[0],me[1]+b))me[1]=cl(me[1]+b,1.3,11.7);let u=Math.atan2(b,a)-me[2];me[2]+=Math.atan2(Math.sin(u),Math.cos(u))*.25}
+rec.push([...me]);const gh=recs.map((_,i)=>at(i));doors([me,...gh]);for(const g of Q)if(g.z)snoop(g,gh);
+if(!crew)for(const k in P)if(was[k]&&Math.hypot(me[0]-P[k][0],me[1]-P[k][1])<.75&&!gh.some(p=>Math.hypot(p[0]-P[k][0],p[1]-P[k][1])<.75)&&!got)say('In position. Press Space to rewind, and this you will hold the door.');
+if(Q.some(g=>sees(guard(g),me))){hiss(.3,1.5,900);end(false);if(crew){say('Spotted! He can stare at past yous all he likes, but not at this one. Go again.');return}say('Spotted! That one of you never happened, but it still cost a rewind.');if(MAX-used==1)say('Spotted! Last one of you. Make it count.');return}
+if(!got&&Math.hypot(me[0]-D[0],me[1]-D[1])<.7){got=true;grabT=tick;say('Got it. Now get back to the start!');[0,4,7,12].forEach((n,i)=>ping(hz(n+36),.4,.12,'sine',0,i*.07))}
+if(got&&Math.hypot(me[0]-S[0],me[1]-S[1])<.9){total++;[0,4,7,12,16,19].forEach((n,i)=>ping(hz(n+24),.7,.14,'triangle',0,i*.09));recs.push(rec);film=Math.max(1,grabT);const c=recs.length;tick=0;const n=lv+1;open=Math.max(open,Math.min(n,M.length-1));try{localStorage.crewOfOne=open}catch{}
+if(n<M.length)over(M[lv][0]+': cleared',`Job ${n} of ${M.length} done. Crew size: ${c}. All of them were you.${n==FREE?' That was the easy half. From here on there are fewer of you, and standing still will not be enough.':''}`,'Next job',()=>go(n));
+else over(M[lv][0]+': cleared',`Job ${n} of ${M.length} done. Crew size: ${c}. That was the last job there is.`,'Finish',()=>over('The End',`You got away with it. That was all ${M.length} jobs: there is no job ${M.length+1}. ${total} trips through time, and a crew that will never talk, because they are all you.`,'Start over from job 1',()=>go(0),'','fin'));return}
+music();if(++tick>=N)end(true)}
+function light(a,b,r,col,al,a0=0,a1=TAU){const n=a1-a0>6?260:60;L.beginPath();L.moveTo(a,b);for(let i=0;i<=n;i++){const u=a0+(a1-a0)*i/n,c=Math.cos(u),s=Math.sin(u);let k=0;while(k<r){if(solid(a+c*k,b+s*k)){let lo=k-.06,hi=k;for(let z=0;z<4;z++){const m=(lo+hi)/2;solid(a+c*m,b+s*m)?hi=m:lo=m}k=hi+.22;break}k+=.06}k=Math.min(k,r);L.lineTo(a+c*k,b+s*k)}L.closePath();const g=L.createRadialGradient(a,b,0,a,b,r);g.addColorStop(0,col);g.addColorStop(.35,col+'99');g.addColorStop(1,col+'00');L.globalAlpha=al;L.fillStyle=g;L.fill()}
+function dude(p,col,al,gem){x.save();x.translate(p[0],p[1]);x.rotate(p[2]);x.globalAlpha=al;x.fillStyle='#0006';x.beginPath();x.ellipse(.05,.1,.4,.38,0,0,TAU);x.fill();x.fillStyle=col;x.beginPath();x.arc(0,0,.36,0,TAU);x.fill();x.fillStyle='#14141f';x.fillRect(.06,-.31,.2,.62);x.fillStyle='#fff';x.beginPath();x.arc(.17,-.13,.075,0,TAU);x.arc(.17,.13,.075,0,TAU);x.fill();if(gem)jewel(.48,0,.2);x.restore()}
+function jewel(a,b,r){x.fillStyle='#bff6ff';x.beginPath();x.moveTo(a,b-r);x.lineTo(a+r*.8,b);x.lineTo(a,b+r);x.lineTo(a-r*.8,b);x.fill();x.fillStyle='#5fd4ee';x.beginPath();x.moveTo(a,b-r);x.lineTo(a+r*.8,b);x.lineTo(a,b+r);x.fill()}
+const pips=k=>({a:[[0,0]],b:[[-.15,0],[.15,0]],c:[[-.2,0],[0,0],[.2,0]]})[k];
+function draw(){x.setTransform(d,0,0,d,0,0);x.globalAlpha=1;x.globalCompositeOperation='source-over';x.fillStyle='#0a0c16';x.fillRect(0,0,W,H);if(!G)return;const tr=(c,k)=>c.setTransform(ts*k,0,0,ts*k,ox*k,oy*k);tr(x,d);
+G.forEach((r,j)=>r.forEach((c,i)=>{x.fillStyle=c=='#'?'#59608a':(i+j)%2?'#a8987c':'#94846a';x.fillRect(i,j,1.02,1.02);if(c=='#'){x.fillStyle='#737bab';x.fillRect(i,j,1.02,.18)}}));
+x.strokeStyle='#e8ddc0';x.lineWidth=.08;x.setLineDash([.25,.15]);x.strokeRect(S[0]-.8,S[1]-.8,1.6,1.6);x.setLineDash([]);
+const A=recs.map((_,i)=>at(i)),gs=Q.map(guard),live=mode=='play'||(mode=='menu'&&!film);
+x.strokeStyle='#d8433c';x.lineWidth=.06;x.setLineDash([.12,.3]);for(const g of Q){x.beginPath();g.q?(x.moveTo(g.a,g.o),x.lineTo(g.b,g.o)):(x.moveTo(g.o,g.a),x.lineTo(g.o,g.b));x.stroke()}x.setLineDash([]);L.setTransform(1,0,0,1,0,0);L.globalCompositeOperation='source-over';L.globalAlpha=1;L.fillStyle='#474d72';L.fillRect(0,0,W,H);L.globalCompositeOperation='lighter';tr(L,1);
+A.forEach((p,i)=>light(p[0],p[1],5.5,SC[i%6],.6));if(live)light(me[0],me[1],8,SC[recs.length%6],.95);for(const g of gs)light(g[0],g[1],4.2,'#ff2a1c',1,g[2]-.5,g[2]+.5);if(!got&&!film)light(D[0],D[1],3+Math.sin(T*3)*.3,'#54dcff',.8);
+x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='multiply';x.drawImage(lc,0,0,cv.width,cv.height);x.globalCompositeOperation='source-over';tr(x,d);
+if(!(film?tick>=film:got))jewel(D[0],D[1]+Math.sin(T*3)*.08,.4);
+for(const k in P){const[a,b]=P[k],on=was[k];x.globalAlpha=on?1:.75;x.strokeStyle=DC[k];x.lineWidth=on?.16:.09;x.strokeRect(a-.45,b-.45,.9,.9);x.fillStyle=DC[k];for(const[a,b]of pips(k))x.fillRect(P[k][0]+a-.06,P[k][1]+b-.06,.12,.12)}x.globalAlpha=1;
+G.forEach((r,j)=>r.forEach((c,i)=>{if(od[c]===undefined)return;const o=1-od[c];const k=DR[c],z=c=='X',side=n=>r[n]=='#'||r[n]==c;x.save();x.translate(i+.5,j+.5);if(side(i-1)&&side(i+1))x.rotate(TAU/4);x.fillStyle=x.strokeStyle=DC[k];if(z){x.globalAlpha=.8;x.lineWidth=.06;x.strokeRect(-.2,-.5,.4,1)}x.globalAlpha=.25+.65*o;x.fillRect(-.2,-.5,.4,Math.max(.1,o));if(z){x.fillStyle='#14141f';x.beginPath();for(let y=-.5;y<.4;y+=.33){const v=t=>Math.min(t,o-.5);x.moveTo(-.2,v(y+.2));x.lineTo(.2,v(y));x.lineTo(.2,v(y+.14));x.lineTo(-.2,v(y+.34))}x.fill()}if(o>.5||z){x.globalAlpha=1;x.fillStyle=z?'#fff':'#14141f';for(const[a,b]of pips(k))x.fillRect(b-.06,a-.06,.12,.12)}x.restore()}));x.globalAlpha=1;
+A.forEach((p,i)=>dude(p,SC[i%6],film?1:.8,film&&i==A.length-1&&tick>=film));if(live)dude(me,SC[recs.length%6],1,got);
+gs.forEach((g,i)=>{const z=Q[i].z;x.save();x.translate(g[0],g[1]);x.save();x.rotate(g[2]);x.fillStyle=z?'#7d3a8c':'#39427a';x.beginPath();x.arc(0,0,.42,0,TAU);x.fill();x.fillStyle='#ff5a4f';x.fillRect(z?-.3:.05,-.3,.18,.6);if(z){for(const e of[-.17,.17]){x.fillStyle='#fff';x.beginPath();x.arc(.2,e,.15,0,TAU);x.fill();x.fillStyle='#14141f';x.beginPath();x.arc(.26,e,.07,0,TAU);x.fill()}}x.restore();if(g[3]){x.fillStyle='#ffc94f';x.font='700 .9px '+getComputedStyle(document.body).fontFamily;x.textAlign='center';x.fillText('?',0,-.6)}x.restore()});
+x.setTransform(d,0,0,d,0,0);if(mode=='rew'){x.fillStyle='#bcd0ff14';for(let i=0;i<14;i++)x.fillRect(0,Math.random()*H,W,2+Math.random()*16)}
+const F=getComputedStyle(document.body).fontFamily,l=Math.max(16,ox);x.textAlign='left';x.fillStyle='#f4ead2';x.font='700 30px '+F;x.fillText(M[lv][0],l,44);const tw=x.measureText(M[lv][0]).width;x.font='17px '+F;x.fillStyle='#ffc94f';const wide=l*2+tw+190<W;x.fillText(`Job ${lv+1} of ${M.length}`,wide?l+tw+14:l,wide?44:16);x.fillStyle='#c9c2b4';if(crew){x.fillText(M[lv][1],l,72,W-l*2);if(msg!=M[lv][1]){x.fillStyle='#ffc94f';x.fillText(msg,l,94,W-l*2)}}else x.fillText(msg,l,72,W-l*2);
+const left=Math.max(0,(N-tick)/60);x.textAlign='right';x.font='700 44px '+F;x.fillStyle=mode=='rew'?'#8fc8ff':left<3?'#ff6a5c':'#ffc94f';x.fillText((mode=='rew'?'◀◀ ':'')+left.toFixed(1),W-l,50);
+for(let i=0;i<MAX;i++){x.beginPath();x.arc(l+11+i*28,H-34,9,0,TAU);x.fillStyle=SC[i];x.globalAlpha=i<used?.25:1;x.fill();x.globalAlpha=1}x.textAlign='left';x.font='16px '+F;x.fillStyle='#c9c2b4';x.fillText(`${MAX-used} of you left`,l+12+MAX*28,H-28)}
+function loop(t){const e=Math.min(.1,(t-last)/1000);last=t;T+=e;acc+=e;while(acc>1/60){stepg();acc-=1/60}draw();requestAnimationFrame(loop)}
+const HOW=$('q').textContent,again=()=>{load(lv);if(!crew)say('Clean slate.')};
+onkeydown=e=>{const k=e.key.toLowerCase();if(k==' '||k.startsWith('arrow')){if(mode!='menu')e.preventDefault()}K[k]=1;if(k==' '&&!e.repeat&&mode=='play'&&tick>20)end(true);if(e.repeat||e.ctrlKey||e.metaKey||mode!='play')return;if(k=='r')again();if(k=='z')back()};onkeyup=e=>K[e.key.toLowerCase()]=0;onblur=()=>{K={};ptr=null};
+cv.onpointerdown=e=>ptr=[e.clientX,e.clientY];onpointermove=e=>{if(ptr)ptr=[e.clientX,e.clientY]};onpointerup=()=>ptr=null;
+$('rw').onclick=e=>{e.target.blur();if(tick>20)end(true)};$('rs').onclick=e=>{e.target.blur();if(mode=='play')again()};$('tb').onclick=e=>{e.target.blur();back()};
+$('jb').onclick=()=>{if(mode=='play')over('Jobs',`Time has stopped in job ${lv+1}, ${M[lv][0]}.`,'Back to it',()=>{shut();mode='play'},HOW)};
+$('g').onclick=()=>act();$('j').onclick=e=>{const b=e.target.closest('button');if(b)go(+b.dataset.i)};$('e').innerHTML='<i></i>'.repeat(M.length);
+load(0);mode='menu';act=()=>go(0);jobs();requestAnimationFrame(loop)</script></body></html>

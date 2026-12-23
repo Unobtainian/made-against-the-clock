@@ -1,0 +1,58 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Pocket Black Hole</title><style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font:13px/1.6 ui-monospace,Consolas,monospace;color:#ffd9b0}
+canvas{width:100vw;height:100vh;display:block;cursor:grab;touch-action:none}
+#h{position:fixed;left:24px;bottom:20px;pointer-events:none;opacity:.75;text-shadow:0 0 8px #000}
+h1{font-size:15px;letter-spacing:.3em;font-weight:400;margin:0}</style></head><body><canvas id="c"></canvas>
+<div id="h"><h1>POCKET BLACK HOLE</h1>drag to orbit · scroll to fall closer · click to feed it a star</div>
+<script id="f" type="x">precision highp float;
+uniform vec2 R;uniform float T,D,Y,P,F;
+float h(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),
+mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fb(vec3 p){return n(p)*.5+n(p*2.1)*.3+n(p*4.3)*.2;}
+vec3 sky(vec3 d){vec3 c=vec3(0);for(int k=0;k<2;k++){float s=k==0?60.:130.;vec3 q=d*s,i=floor(q);
+float r=h(i+7.);if(r>.965){float g=length(fract(q)-.5);c+=smoothstep(.35,0.,g)*(r-.965)*45.*mix(vec3(1,.7,.45),vec3(.6,.8,1),h(i+3.));}}
+float m=fb(d*3.+4.);float b=exp(-pow(d.y*2.2+d.x*.8,2.)*3.);
+return c+b*m*m*vec3(.22,.12,.34)+pow(m,4.)*vec3(.05,.12,.25);}
+void main(){vec2 u=(gl_FragCoord.xy*2.-R)/R.y;
+vec3 o=D*vec3(cos(P)*sin(Y),sin(P),cos(P)*cos(Y));
+vec3 w=normalize(-o),r=normalize(cross(w,vec3(0,1,0))),v=normalize(u.x*r+u.y*cross(r,w)+1.7*w);
+vec3 p=o,c=vec3(0);float a=1.;vec3 L=cross(p,v);float l2=dot(L,L);bool hit=false;
+for(int i=0;i<260;i++){float d=length(p);if(d<1.){hit=true;break;}if(d>D+12.&&dot(p,v)>0.)break;
+float s=clamp(d*.07,.03,.9);if(d<14.)s=min(s,max(.05,abs(p.y)*.5+.05));
+v+=-1.5*l2*p/pow(d,5.)*s;vec3 q=p+v*s;
+if(p.y*q.y<0.){float t=p.y/(p.y-q.y);vec3 x=mix(p,q,t);float e=length(x);
+if(e>2.6&&e<11.){float A=atan(x.z,x.x),W=T*2.2/pow(e,1.5)*2.;
+float A2=A+W;float g=fb(vec3(cos(A2)*e*.9,sin(A2)*e*.9,e*2.5-T*.1))*.65+fb(vec3(e*7.,cos(A2)*1.5,sin(A2)*1.5))*.6;
+float k=smoothstep(2.6,3.3,e)*smoothstep(11.,5.,e);
+vec3 vel=normalize(vec3(x.z,0.,-x.x));float dp=1./(1.+dot(vel,normalize(v))*.75/sqrt(e*.5));
+float ring=exp(-pow((e-(11.-F*9.))*1.3,2.))*step(.001,F)*(1.-F*.3);
+float H=pow(3./e,1.4)*pow(dp,3.)*(g*g*2.2+ring*4.);
+vec3 col=mix(vec3(1.,.28,.06),vec3(1.,.86,.68),clamp(H*.7,0.,1.));col=mix(col,vec3(.7,.85,1.),clamp(H*.35-.4,0.,.8));
+float al=clamp(k*(g*1.3+ring),0.,.95);c+=a*col*H*k*2.2;a*=1.-al;}}
+p=q;if(a<.03)break;}
+if(!hit)c+=a*sky(normalize(v));
+c+=vec3(1.,.5,.2)*.035/(.25+dot(u,u))*(1.+F*2.);
+c*=1.-.18*dot(u,u);c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14);
+gl_FragColor=vec4(pow(c,vec3(.85))+(h(vec3(gl_FragCoord.xy,T))-.5)*.02,1);}</script>
+<script>
+const c=document.getElementById('c'),g=c.getContext('webgl'),S=(t,s)=>{const x=g.createShader(t);g.shaderSource(x,s);g.compileShader(x);
+if(!g.getShaderParameter(x,g.COMPILE_STATUS))document.getElementById('h').textContent=g.getShaderInfoLog(x);g.attachShader(p,x)},p=g.createProgram();
+S(g.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}');S(g.FRAGMENT_SHADER,document.getElementById('f').textContent);
+g.linkProgram(p);g.useProgram(p);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);
+g.enableVertexAttribArray(0);g.bindAttribLocation(p,0,'a');g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);
+const U=n=>g.getUniformLocation(p,n),u={};for(const k of 'RTDYPF')u[k]=U(k);
+let y=.6,P=.16,D=30,ty=y,tp=P,td=17,F=0,dn=null,mv=0,q=.8,last=0,avg=16,A;
+function boom(){F=.001;A=A||new AudioContext();const t=A.currentTime,o=A.createOscillator(),v=A.createGain();o.type='sine';
+o.frequency.setValueAtTime(50,t);o.frequency.exponentialRampToValueAtTime(320,t+2.2);o.frequency.exponentialRampToValueAtTime(28,t+3.4);
+v.gain.setValueAtTime(.001,t);v.gain.exponentialRampToValueAtTime(.3,t+2.1);v.gain.exponentialRampToValueAtTime(.001,t+3.8);o.connect(v).connect(A.destination);o.start();o.stop(t+4)}
+c.onpointerdown=e=>{dn=[e.clientX,e.clientY];mv=0;c.setPointerCapture(e.pointerId)};
+c.onpointermove=e=>{if(!dn)return;const a=e.clientX-dn[0],b=e.clientY-dn[1];mv+=Math.abs(a)+Math.abs(b);ty-=a*.006;tp=Math.max(-1.4,Math.min(1.4,tp+b*.005));dn=[e.clientX,e.clientY]};
+c.onpointerup=()=>{if(mv<6)boom();dn=null};
+c.addEventListener('wheel',e=>{e.preventDefault();td=Math.max(5,Math.min(32,td*Math.exp(e.deltaY*.001)))},{passive:false});
+function f(t){const d=Math.min(t-last,100);last=t;avg+=(d-avg)*.05;if(avg>30&&q>.35)q-=.01;else if(avg<18&&q<1)q+=.002;
+const W=innerWidth*q|0,H=innerHeight*q|0;if(Math.abs(c.width-W)>20||Math.abs(c.height-H)>20){c.width=W;c.height=H;g.viewport(0,0,W,H)}
+if(!dn)ty+=d*.00004;y+=(ty-y)*.08;P+=(tp-P)*.08;D+=(td-D)*.025;if(F>0){F+=d/3000;if(F>1)F=0}
+g.uniform2f(u.R,c.width,c.height);g.uniform1f(u.T,t/1000);g.uniform1f(u.D,D);g.uniform1f(u.Y,y);g.uniform1f(u.P,P);g.uniform1f(u.F,F);
+g.drawArrays(g.TRIANGLES,0,3);requestAnimationFrame(f)}requestAnimationFrame(f)</script></body></html>
